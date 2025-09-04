@@ -92,12 +92,14 @@ sudo chmod 755 /var/backups/mysql
 print_status "Setting up email configuration..."
 
 # Configure environment variable for scripts
-sudo tee /etc/environment.d/vps-scripts.conf >/dev/null 2>&1 << ENV_EOF || {
-    # Fallback for systems without environment.d
-    echo "export ADMIN_EMAIL=\"$EMAIL_ADDRESS\"" | sudo tee -a /etc/environment >/dev/null
-}
+if [ -d "/etc/environment.d" ]; then
+    sudo tee /etc/environment.d/vps-scripts.conf >/dev/null << ENV_EOF
 ADMIN_EMAIL="$EMAIL_ADDRESS"
 ENV_EOF
+else
+    # Fallback for systems without environment.d
+    echo "export ADMIN_EMAIL=\"$EMAIL_ADDRESS\"" | sudo tee -a /etc/environment >/dev/null
+fi
 
 # Test mail configuration
 print_status "Testing mail configuration..."
