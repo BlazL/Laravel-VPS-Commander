@@ -1,0 +1,41 @@
+# IDE and Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+*.bak
+*.backup
+
+# Configuration files with sensitive data
+backup-config
+*.conf
+*.key
+*.pem
+*.crt
+
+# Runtime files
+*.pid
+*.sock
+
+# Test files
+test_*
+*_test.sh
+
+# Local environment files
+.env.local
+.env.*.local
