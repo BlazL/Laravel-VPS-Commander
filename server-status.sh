@@ -32,7 +32,7 @@ show_system_overview() {
 
 show_services() {
     echo -e "${BLUE}=== Critical Services ===${NC}"
-    services=(nginx mysql redis-server supervisor php8.3-fpm)
+    services=(nginx mysql redis-server supervisor php8.4-fpm)
 
     for service in "${services[@]}"; do
         if systemctl is-active --quiet $service 2>/dev/null; then

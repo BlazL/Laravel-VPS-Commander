@@ -144,7 +144,7 @@ case ${1:-help} in
         echo "  list                           - List installed PHP versions"
         echo ""
         echo "Examples:"
-        echo "  php-version.sh install 8.3"
+        echo "  php-version.sh install 8.4"
         echo "  php-version.sh site mysite.com 8.2"
         echo "  php-version.sh optimize 8.3 daemon"
         ;;
