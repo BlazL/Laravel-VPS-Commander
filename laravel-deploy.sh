@@ -371,6 +371,7 @@ if [ "$SETUP_SCHEDULER" = "yes" ]; then
 fi
 
 # Final ownership and permissions
+sudo chown -R $USER:www-data "$WEB_ROOT/$DOMAIN"
 sudo chown -R www-data:www-data "$WEB_ROOT/$DOMAIN/storage"
 sudo chown -R www-data:www-data "$WEB_ROOT/$DOMAIN/bootstrap/cache"
 
