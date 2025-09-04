@@ -29,7 +29,7 @@ get_default_php_version() {
         if [ -n "$latest_php" ]; then
             echo "$latest_php"
         else
-            echo "8.3"  # Final fallback
+            echo "8.4"  # Final fallback
         fi
     fi
 }
@@ -202,8 +202,14 @@ sudo chmod -R 775 "$WEB_ROOT/$DOMAIN/storage" "$WEB_ROOT/$DOMAIN/bootstrap/cache
 cd "$WEB_ROOT/$DOMAIN"
 
 print_status "Installing Composer dependencies..."
-if ! composer install --no-dev --optimize-autoloader; then
+if ! php$PHP_VERSION $(which composer) install --no-dev --optimize-autoloader; then
     print_error "Failed to install Composer dependencies"
+    exit 1
+fi
+
+# Verify vendor directory exists
+if [ ! -d "vendor" ] || [ ! -f "vendor/autoload.php" ]; then
+    print_error "Composer dependencies not properly installed - vendor/autoload.php missing"
     exit 1
 fi
 
