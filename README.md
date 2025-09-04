@@ -1,5 +1,8 @@
 # Laravel VPS Commander
 
+> ⚠️ **Note: This project is currently in active development.**  
+> Features and scripts may change frequently. Use in production at your own risk.
+
 **Complete VPS Management Suite for Laravel Applications**
 
 A comprehensive collection of bash scripts designed to streamline Laravel application deployment, monitoring, and maintenance on Ubuntu/Debian VPS servers. Built with security, reliability, and ease of use in mind.
