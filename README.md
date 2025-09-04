@@ -63,7 +63,7 @@ chmod +x install.sh
 ./install.sh your-email@domain.com
 
 # 3. Copy all scripts to system directory
-sudo cp scripts/*.sh /usr/local/bin/
+sudo cp *.sh /usr/local/bin/
 sudo chmod +x /usr/local/bin/*.sh
 
 # 4. Verify installation
