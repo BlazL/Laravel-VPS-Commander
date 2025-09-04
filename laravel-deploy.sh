@@ -29,7 +29,7 @@ get_default_php_version() {
         if [ -n "$latest_php" ]; then
             echo "$latest_php"
         else
-            echo "8.4"  # Final fallback
+            echo "8.3"  # Final fallback
         fi
     fi
 }
@@ -202,9 +202,29 @@ sudo chmod -R 775 "$WEB_ROOT/$DOMAIN/storage" "$WEB_ROOT/$DOMAIN/bootstrap/cache
 cd "$WEB_ROOT/$DOMAIN"
 
 print_status "Installing Composer dependencies..."
-if ! php$PHP_VERSION $(which composer) install --no-dev --optimize-autoloader; then
-    print_error "Failed to install Composer dependencies"
-    exit 1
+# Try different approaches to run composer with specific PHP version
+if curl -sS https://getcomposer.org/installer | php$PHP_VERSION; then
+    # Use locally downloaded composer with specific PHP
+    if ! php$PHP_VERSION composer.phar install --no-dev --optimize-autoloader --no-interaction; then
+        print_error "Failed to install Composer dependencies"
+        exit 1
+    fi
+    rm composer.phar
+elif command -v "composer$PHP_VERSION" >/dev/null 2>&1; then
+    if ! composer$PHP_VERSION install --no-dev --optimize-autoloader --no-interaction; then
+        print_error "Failed to install Composer dependencies"
+        exit 1
+    fi
+else
+    # Download composer specifically for this deployment
+    print_status "Downloading Composer..."
+    if curl -sS https://getcomposer.org/installer | php$PHP_VERSION; then
+        php$PHP_VERSION composer.phar install --no-dev --optimize-autoloader --no-interaction
+        rm composer.phar
+    else
+        print_error "Failed to download and run Composer"
+        exit 1
+    fi
 fi
 
 # Verify vendor directory exists
@@ -252,9 +272,9 @@ fi
 
 # Auto-configure database in .env if created
 if [ "$CREATE_DB" = "yes" ]; then
-    sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DB_NAME/" .env
-    sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DB_USER/" .env
-    sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DB_PASS/" .env
+    sed -i "s|DB_DATABASE=.*|DB_DATABASE=$DB_NAME|" .env
+    sed -i "s|DB_USERNAME=.*|DB_USERNAME=$DB_USER|" .env
+    sed -i "s|DB_PASSWORD=.*|DB_PASSWORD=$DB_PASS|" .env
 
     # Save credentials
     cat > database_credentials.txt << CRED_EOF

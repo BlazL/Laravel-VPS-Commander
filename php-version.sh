@@ -38,12 +38,33 @@ set_global_php() {
     local version=$1
     print_status "Setting PHP $version as global default..."
 
-    sudo update-alternatives --set php /usr/bin/php$version
-    sudo update-alternatives --set phar /usr/bin/phar$version
-    sudo update-alternatives --set phar.phar /usr/bin/phar.phar$version
+    # Check if the specific PHP version is installed
+    if ! command -v php$version >/dev/null 2>&1; then
+        print_error "PHP $version is not installed"
+        exit 1
+    fi
+
+    # Remove existing symlink if it exists
+    sudo rm -f /usr/local/bin/php
+
+    # Create new symlink to the specified PHP version
+    sudo ln -sf /usr/bin/php$version /usr/local/bin/php
+
+    # Update alternatives if they exist
+    if command -v update-alternatives >/dev/null 2>&1; then
+        sudo update-alternatives --install /usr/bin/php php /usr/bin/php$version 100 2>/dev/null || true
+        sudo update-alternatives --install /usr/bin/phar phar /usr/bin/phar$version 100 2>/dev/null || true
+        sudo update-alternatives --install /usr/bin/phar.phar phar.phar /usr/bin/phar.phar$version 100 2>/dev/null || true
+    fi
 
     print_status "Global PHP version set to $version"
-    php -v
+
+    # Test the new PHP version
+    if command -v php >/dev/null 2>&1; then
+        php --version | head -1
+    else
+        print_warning "PHP symlink created but 'php' command not working. Use php$version directly."
+    fi
 }
 
 set_site_php() {
@@ -55,36 +76,65 @@ set_site_php() {
         exit 1
     fi
 
+    # Check if the PHP version is installed
+    if ! command -v php$version >/dev/null 2>&1; then
+        print_error "PHP $version is not installed"
+        exit 1
+    fi
+
     print_status "Setting PHP $version for site $domain..."
 
     # Update Nginx config to use specific PHP version
     sudo sed -i "s|php[0-9]\+\.[0-9]\+-fpm|php$version-fpm|g" "$NGINX_SITES/$domain"
 
-    # Test Nginx config and reload
-    sudo nginx -t && sudo systemctl reload nginx
+    # Also update in enabled sites if it exists
+    if [ -f "/etc/nginx/sites-enabled/$domain" ]; then
+        sudo sed -i "s|php[0-9]\+\.[0-9]\+-fpm|php$version-fpm|g" "/etc/nginx/sites-enabled/$domain"
+    fi
 
-    print_status "Site $domain now uses PHP $version"
+    # Test Nginx config and reload
+    if sudo nginx -t; then
+        sudo systemctl reload nginx
+        print_status "Site $domain now uses PHP $version"
+    else
+        print_error "Nginx configuration test failed"
+        exit 1
+    fi
 }
 
 optimize_php() {
     local version=$1
     local type=${2:-"web"} # web, cli, or daemon
 
+    if ! command -v php$version >/dev/null 2>&1; then
+        print_error "PHP $version is not installed"
+        exit 1
+    fi
+
     print_status "Optimizing PHP $version for $type usage..."
 
     local ini_file="/etc/php/$version/fpm/php.ini"
     local pool_file="/etc/php/$version/fpm/pool.d/www.conf"
 
+    if [ ! -f "$ini_file" ]; then
+        print_error "PHP $version FPM configuration not found"
+        exit 1
+    fi
+
     case $type in
         "web")
-            sudo sed -i 's/memory_limit = .*/memory_limit = 256M/' $ini_file
-            sudo sed -i 's/max_execution_time = .*/max_execution_time = 60/' $ini_file
-            sudo sed -i 's/pm.max_children = .*/pm.max_children = 50/' $pool_file
+            sudo sed -i 's/memory_limit = .*/memory_limit = 256M/' "$ini_file"
+            sudo sed -i 's/max_execution_time = .*/max_execution_time = 60/' "$ini_file"
+            if [ -f "$pool_file" ]; then
+                sudo sed -i 's/pm.max_children = .*/pm.max_children = 50/' "$pool_file"
+            fi
             ;;
         "daemon")
-            sudo sed -i 's/memory_limit = .*/memory_limit = 512M/' $ini_file
-            sudo sed -i 's/max_execution_time = .*/max_execution_time = 0/' $ini_file
-            sudo sed -i 's/pm.max_children = .*/pm.max_children = 20/' $pool_file
+            sudo sed -i 's/memory_limit = .*/memory_limit = 512M/' "$ini_file"
+            sudo sed -i 's/max_execution_time = .*/max_execution_time = 0/' "$ini_file"
+            if [ -f "$pool_file" ]; then
+                sudo sed -i 's/pm.max_children = .*/pm.max_children = 20/' "$pool_file"
+            fi
             ;;
     esac
 
@@ -94,10 +144,20 @@ optimize_php() {
 
 list_versions() {
     print_status "Available PHP versions:"
-    dpkg -l | grep php | grep -E "php[0-9]\.[0-9]" | awk '{print $2}' | sort -u | grep -o '[0-9]\.[0-9]' | sort -u
+    local versions=$(ls /etc/php/ 2>/dev/null | grep -E '^[0-9]+\.[0-9]+$' | sort -V)
+    if [ -n "$versions" ]; then
+        echo "$versions"
+    else
+        print_warning "No PHP versions found in /etc/php/"
+    fi
 
+    echo ""
     print_status "Active PHP-FPM services:"
-    systemctl list-units --type=service --state=active | grep php | awk '{print $1}'
+    systemctl list-units --type=service --state=active | grep php.*fpm | awk '{print $1}' | sed 's/.service$//'
+
+    echo ""
+    print_status "Available PHP binaries:"
+    ls /usr/bin/php* 2>/dev/null | grep -E 'php[0-9]+\.[0-9]+$' | sort -V
 }
 
 case ${1:-help} in
@@ -145,6 +205,7 @@ case ${1:-help} in
         echo ""
         echo "Examples:"
         echo "  php-version.sh install 8.4"
+        echo "  php-version.sh global 8.4"
         echo "  php-version.sh site mysite.com 8.2"
         echo "  php-version.sh optimize 8.3 daemon"
         ;;

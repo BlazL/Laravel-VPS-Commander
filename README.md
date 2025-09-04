@@ -80,9 +80,8 @@ source ~/.bash_aliases
 status
 
 # Deploy your first Laravel app
-deploy example.com https://github.com/user/repo.git main \
-  --php-version=8.4 \
-  --with-database \
+deploy your-domain.com https://github.com/user/repo.git main --with-database --php-version=8.4
+
 # Set up backups
 backup-manage.sh setup
 
